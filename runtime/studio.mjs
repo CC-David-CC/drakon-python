@@ -23,15 +23,15 @@ export function mountStudio(host, lang) {
     element = doc.createElement('div');
   element.className = 'window-content drakon-generator';
   element.style.cssText =
-    'position:relative;display:flex;flex:1 1 auto;min-width:0;min-height:0;height:100%;overflow:hidden;padding:0';
+    'position:relative;display:flex;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden;padding:0';
   const root = element.attachShadow({ mode: 'open' }),
     style = doc.createElement('style');
   style.textContent = css;
   root.append(style);
   const shell = doc.createElement('div');
   shell.className = 'shell';
-  shell.style.setProperty('--accent', lang.accent);
-  shell.style.setProperty('--tint', lang.light);
+  element.style.setProperty('--accent', lang.accent);
+  element.style.setProperty('--tint', lang.light);
   shell.innerHTML = `<header class="bar"><div class="brand"><span class="brand-mark">${ico('flow')}</span>DRAKON <span class="tag"></span></div><div class="bar-group"></div></header>
   <div class="projectbar"><button type="button" class="projectname" title="Rename project"></button><span class="slash">/</span><select class="fn-select" aria-label="Function"></select><span class="fn-actions"></span><div class="controls"><div class="switch"><button type="button" data-tab="diagram">Diagram</button><button type="button" data-tab="source">Source</button></div><span class="history"></span></div></div>
   <main class="work" data-tab="diagram"><section class="board" aria-label="Diagram editor"><div class="subhead">Diagram<div class="controls zoom-controls"></div></div><div class="canvas" tabindex="0" aria-label="DRAKON diagram"></div><div class="palette" aria-label="Insert diagram items"></div></section>
@@ -47,6 +47,7 @@ export function mountStudio(host, lang) {
     signal = controller.signal,
     bridge = fileBridge(host, signal),
     widget = createDrakonWidget(root);
+  element.toggleAttribute('data-webos', bridge.hosted);
   let data = project(lang, true),
     current = data.functions[0],
     baseline = JSON.stringify(data),
@@ -125,6 +126,13 @@ export function mountStudio(host, lang) {
   function menuAction(text, fn) {
     return { text, action: run(fn) };
   }
+  function showZoom() {
+    if (!disposed) get('.zoom').textContent = Math.round(widget.getZoom() / 100) + '%';
+  }
+  function adjustZoom(delta) {
+    widget.setZoom(Math.max(4000, Math.min(22000, widget.getZoom() + delta)));
+    showZoom();
+  }
   const config = {
     textFormat: 'plain',
     canvasIcons: true,
@@ -151,6 +159,21 @@ export function mountStudio(host, lang) {
         header: { iconBack: '#dce6dc' },
         end: { iconBack: '#dce6dc' },
       },
+      ...(bridge.hosted && {
+        background: '#252a30',
+        iconBack: '#353d46',
+        iconBorder: '#a7b5c4',
+        color: '#f3f6f8',
+        lines: '#a7b5c4',
+        backText: '#c2cdd6',
+        candyFill: lang.accent,
+        candyBorder: lang.light,
+        icons: {
+          question: { iconBack: lang.accent, iconBorder: lang.light },
+          header: { iconBack: '#404b57' },
+          end: { iconBack: '#404b57' },
+        },
+      }),
     },
     startEditContent: (item, ro) => {
       if (!ro) void run(() => editItem(item))();
@@ -187,9 +210,7 @@ export function mountStudio(host, lang) {
       selected = Array.isArray(items) ? (items[0] ?? null) : items;
       highlight();
     },
-    onZoomChanged: () => {
-      if (!disposed) get('.zoom').textContent = Math.round(widget.getZoom() / 100) + '%';
-    },
+    onZoomChanged: showZoom,
   };
   function paintCanvas(force = false) {
     if (disposed || (!canvas.clientWidth && !force)) return;
@@ -713,7 +734,7 @@ export function mountStudio(host, lang) {
     zooms,
     'Zoom out',
     'minus',
-    run(() => widget.setZoom(Math.max(4000, widget.getZoom() - 1000))),
+    run(() => adjustZoom(-1000)),
     'iconbtn',
   );
   const z = doc.createElement('span');
@@ -724,7 +745,7 @@ export function mountStudio(host, lang) {
     zooms,
     'Zoom in',
     'plus',
-    run(() => widget.setZoom(Math.min(22000, widget.getZoom() + 1000))),
+    run(() => adjustZoom(1000)),
     'iconbtn',
   );
   btn(
